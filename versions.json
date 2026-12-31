@@ -1,19 +1,28 @@
 {
  "versions": [
   {
+   "v": 364,
+   "date": "2026-12-31",
+   "notes": "364: הצמדה מדויקת בעורך השרטוט, מידת דופן עליונה ביחידות ידית במה, עומק פנים לפי הדופן העמוקה",
+   "hash": "e9faa15f839d3c17"
+  },
+  {
    "v": 363,
    "date": "2026-12-30",
-   "notes": "מידות לא נופלות אחת על השנייה בשרטוט המבנה"
+   "notes": "מידות לא נופלות אחת על השנייה בשרטוט המבנה",
+   "hash": "b8b7420daedb0456"
   },
   {
    "v": 362,
    "date": "2026-12-30",
-   "notes": "עריכת שרטוטים לפני הפקה: גרירה, מחיקה והוספה של מידות וטקסטים"
+   "notes": "עריכת שרטוטים לפני הפקה: גרירה, מחיקה והוספה של מידות וטקסטים",
+   "hash": "bc7e7d71eca00153"
   },
   {
    "v": 361,
    "date": "2026-12-30",
-   "notes": "v361: side-section depth rows of a part on top of the others go above it; room for all rows"
+   "notes": "v361: side-section depth rows of a part on top of the others go above it; room for all rows",
+   "hash": "8d62557bac3a1cb8"
   }
  ]
 }
