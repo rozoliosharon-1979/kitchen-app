@@ -3,7 +3,7 @@
   {
    "v": 366,
    "date": "2026-12-31",
-   "notes": "v366: own side height per inner drawer + outer drawer picker; drawer list refreshes",
+   "notes": "366: גובה דופן לכל מגירה פנימית, בחירה נפרדת למגירה החיצונית, ורשימת המגירות מתעדכנת מיד",
    "hash": "8d3425c66df5f7d5"
   },
   {
