@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a5276" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <title>תכנון מטבח</title>
+  <style>
+    :root { --accent: #1a5276; --muted: #5b6470; --border: #d8dde3; --ok: #2e7d32; --warn: #b26a00; }
+    html, body { margin: 0; height: 100%; background: #fff; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+    /* Pills: version + storage, small and out of the way */
+    #pills { position: fixed; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 20; display: flex; gap: 6px; direction: ltr; }
+    .pill { border: 1px solid var(--border); background: rgba(255,255,255,.94); color: var(--muted); border-radius: 999px;
+      font-size: 12px; padding: 4px 10px; cursor: pointer; direction: rtl; font-family: inherit; }
+    .pill.new, .pill.ok { background: #e8f5e9; border-color: var(--ok); color: #1b5e20; font-weight: 700; }
+    .pill.warn { background: #fff4e5; border-color: var(--warn); color: #7a4800; font-weight: 700; }
+    /* Update banner */
+    #banner { position: fixed; left: 50%; transform: translateX(-50%); top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 30;
+      width: min(460px, calc(100% - 16px)); box-sizing: border-box; background: #fff; border: 1px solid var(--ok); border-radius: 12px;
+      box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 12px; font-size: 14px; }
+    #banner b { display: block; margin-bottom: 4px; }
+    #banner .notes { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn { border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 9px 14px; font-size: 14px; cursor: pointer; font-family: inherit; color: #1d2329; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+    .btn:disabled { opacity: .5; cursor: default; }
+    /* Sheets and dialogs */
+    .back { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+    .back.center { align-items: center; z-index: 50; padding: 16px; }
+    .sheet { background: #fff; width: min(520px, 100%); max-height: 88vh; overflow: auto; box-sizing: border-box; border-radius: 14px 14px 0 0;
+      padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+    .back.center .sheet { border-radius: 14px; }
+    .sheet h2 { margin: 0 0 4px; font-size: 18px; }
+    .sheet h3 { margin: 16px 0 6px; font-size: 15px; }
+    .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .sub { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+    .ver { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; display: flex; gap: 10px; align-items: center; }
+    .ver.cur { border-color: var(--accent); background: #eef4fb; }
+    .ver .meta { flex: 1; min-width: 0; }
+    .ver .name { font-weight: 700; }
+    .ver .notes { color: var(--muted); font-size: 13px; }
+    label.chk { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0 12px; }
+    /* Storage choice cards */
+    .choice { display: block; width: 100%; text-align: right; border: 2px solid var(--border); border-radius: 12px; background: #fff;
+      padding: 12px; margin-bottom: 10px; cursor: pointer; font-family: inherit; color: #1d2329; }
+    .choice.sel { border-color: var(--accent); background: #eef4fb; }
+    .choice:disabled { cursor: default; opacity: .6; }
+    .choice .t { font-size: 16px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+    .choice .t .mark { font-size: 13px; color: var(--accent); }
+    .choice .d { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+    .status { border-radius: 10px; padding: 10px; font-size: 14px; margin: 4px 0 10px; background: #f4f6f8; }
+    .status.ok { background: #e8f5e9; color: #1b5e20; }
+    .status.warn { background: #fff4e5; color: #7a4800; }
+    .bk { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding: 6px 0; border-top: 1px solid #eef0f2; }
+    #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(48px + env(safe-area-inset-bottom, 0px)); z-index: 60;
+      background: #1d2329; color: #fff; border-radius: 10px; padding: 9px 14px; font-size: 14px; max-width: calc(100% - 32px); }
+    /* Sign-in and license screen */
+    #gate { position: fixed; inset: 0; z-index: 70; background: #f4f7fa; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
+    #gate .card { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 22px 18px; width: min(420px, 100%); box-sizing: border-box; box-shadow: 0 8px 30px rgba(0,0,0,.08); }
+    #gate h1 { font-size: 22px; margin: 0 0 6px; color: var(--accent); }
+    #gate h2 { font-size: 18px; margin: 0 0 8px; }
+    #gate p { font-size: 15px; line-height: 1.55; color: #333; margin: 0 0 12px; }
+    #gate .btn { width: 100%; padding: 12px; font-size: 16px; margin-top: 8px; }
+    #gate input[type=text] { width: 100%; box-sizing: border-box; font-size: 22px; letter-spacing: 3px; text-align: center; padding: 12px; border: 2px solid var(--border);
+      border-radius: 10px; direction: ltr; text-transform: uppercase; font-family: ui-monospace, monospace; }
+    #gate input[type=text]:focus { outline: none; border-color: var(--accent); }
+    #gate .err { color: #b00020; font-size: 14px; min-height: 1.2em; margin: 6px 0 0; }
+    #gate .foot { color: var(--muted); font-size: 12px; text-align: center; margin-top: 16px; }
+    #gate .foot a, #gate a { color: var(--accent); }
+    #gate .who { font-size: 13px; color: var(--muted); margin-bottom: 10px; direction: ltr; text-align: right; }
+    #gate .big { font-size: 40px; text-align: center; margin-bottom: 6px; }
+    #gate .contact { background: #f4f6f8; border-radius: 10px; padding: 10px; font-size: 14px; }
+    #loading { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.85); font-size: 16px; color: var(--muted); }
+    [hidden] { display: none !important; }
+  </style>
+  <script src="google-config.js"></script>
+  <script src="firebase-config.js"></script>
+</head>
+<body>
+  <iframe id="app" title="תכנון מטבח" allow="clipboard-write"></iframe>
+  <div id="pills">
+    <button class="pill" id="verBtn" type="button"></button>
+    <button class="pill" id="stBtn" type="button"></button>
+    <button class="pill" id="accBtn" type="button" hidden>👤</button>
+  </div>
+
+  <div id="gate" hidden><div class="card" id="gateCard"></div></div>
+  <div id="loading" hidden>טוען את האפליקציה...</div>
+
+  <!-- Account and license -->
+  <div class="back" id="accBack" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="החשבון שלי">
+      <div class="head"><h2>החשבון שלי</h2><button class="btn" data-close type="button">סגור</button></div>
+      <div class="status" id="accStatus"></div>
+      <p class="sub" id="accWho" style="direction:ltr;text-align:right"></p>
+      <div class="row">
+        <button class="btn" id="accOut" type="button">התנתק</button>
+        <a class="btn" href="terms.html" target="_blank" rel="noopener">תנאי שימוש</a>
+        <a class="btn primary" id="accAdmin" href="admin.html" hidden>דף ניהול</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="banner" hidden role="status">
+    <b id="bannerTitle"></b>
+    <div class="notes" id="bannerNotes"></div>
+    <div class="row">
+      <button class="btn primary" id="bannerUpdate" type="button">עדכן עכשיו</button>
+      <button class="btn" id="bannerLater" type="button">לא עכשיו</button>
+      <button class="btn" id="bannerList" type="button">כל הגרסאות</button>
+    </div>
+  </div>
+
+  <!-- Versions -->
+  <div class="back" id="verBack" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="גרסאות">
+      <div class="head"><h2>גרסאות האפליקציה</h2><button class="btn" data-close type="button">סגור</button></div>
+      <p class="sub">אפשר לעבור לכל אחת מ-10 הגרסאות האחרונות. התכנונים שלך לא נמחקים במעבר, ולפני כל מעבר נשמר גם עותק גיבוי.</p>
+      <label class="chk"><input type="checkbox" id="autoUpd" /> לעדכן אוטומטית כשיוצאת גרסה חדשה</label>
+      <div id="verList"></div>
+      <p class="sub" id="offlineNote" hidden>אין חיבור לאינטרנט: מוצגות הגרסאות שכבר נשמרו במכשיר.</p>
+    </div>
+  </div>
+
+  <!-- Storage: where plans are saved -->
+  <div class="back" id="stBack" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="שמירה וגיבוי">
+      <div class="head"><h2 id="stTitle">שמירה וגיבוי</h2><button class="btn" data-close id="stClose" type="button">סגור</button></div>
+      <p class="sub" id="stIntro">איפה לשמור את התכנונים? אפשר לשנות בכל רגע.</p>
+      <button class="choice" id="chLocal" type="button">
+        <div class="t"><span>📱 במכשיר הזה בלבד</span><span class="mark"></span></div>
+        <div class="d">בלי חשבון ובלי אינטרנט. התכנונים נשמרים רק בטלפון או במחשב הזה. אפשר לשמור קובץ גיבוי מתי שרוצים.</div>
+      </button>
+      <button class="choice" id="chDrive" type="button">
+        <div class="t"><span>☁️ ב-Google Drive שלי</span><span class="mark"></span></div>
+        <div class="d" id="chDriveD">התכנונים נשמרים בדרייב הפרטי שלך ועוברים לבד בין הטלפון למחשב. צריך חשבון Google (כמו של Gmail). רק לך יש גישה.</div>
+      </button>
+
+      <div id="driveBox" hidden>
+        <div class="status" id="driveStatus"></div>
+        <div class="row">
+          <button class="btn primary" id="driveConnect" type="button">התחבר ל-Google</button>
+          <button class="btn" id="driveSync" type="button">🔄 סנכרן עכשיו</button>
+        </div>
+      </div>
+
+      <div id="fileBox">
+        <h3>גיבוי לקובץ</h3>
+        <p class="sub">קובץ אחד עם כל התכנונים. אפשר לשלוח אותו לעצמך בוואטסאפ או במייל, או לשמור אותו בדרייב, ולפתוח אותו במכשיר אחר.</p>
+        <div class="row">
+          <button class="btn" id="fileSave" type="button">💾 שמור קובץ גיבוי</button>
+          <button class="btn" id="fileOpen" type="button">📂 שחזר מקובץ</button>
+          <input type="file" id="fileInput" accept=".json,application/json" hidden />
+        </div>
+        <h3>גיבויים אוטומטיים במכשיר</h3>
+        <p class="sub">עותק נשמר לבד לפני כל מעבר גרסה, שחזור או עדכון מהענן.</p>
+        <div id="bkList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic question -->
+  <div class="back center" id="askBack" hidden>
+    <div class="sheet" role="alertdialog" aria-modal="true">
+      <h2 id="askTitle"></h2>
+      <p class="sub" id="askText" style="font-size:14px;color:#333"></p>
+      <div class="row" id="askBtns"></div>
+    </div>
+  </div>
+
+  <div id="toast" hidden></div>
+
+  <script type="module">
+    // App shell. Only signed-in users with an approved license get the app: its code is downloaded from the
+    // owner's Firebase (protected), kept on the device for offline use, and run in the frame.
+    // It offers updates, lets the user go back up to 10 versions, and keeps the plans where the user chose:
+    // on this device only, or in the user's own Google Drive (synced between devices).
+    // © All rights reserved. Copying, changing or redistributing this app is not allowed.
+    import { createDrive, loadGis } from './drive.js';
+    import * as L from './license.js';
+
+    const SHELL_KEY = 'kitchenApp.shell';
+    const DATA_KEY = 'cabinetConfigurator.v1';   // the app's own data; shared by all versions (same origin)
+    const BK_KEY = SHELL_KEY + '.backups';
+    const LIC_KEY = SHELL_KEY + '.license';     // last confirmed license, for offline use
+    const KEEP = 10, BACKUPS = 5, POLL_MS = 60000;
+    const OFFLINE_DAYS = 14;                     // how long the app opens without internet before it must re-check the license
+    const CLIENT_ID = window.GOOGLE_CLIENT_ID || null;
+    const PERSONAL = window.APP_MODE === 'personal';   // owner only
+    // Where the (obfuscated) versions come from: this site, unless mode 'licensed' (owner uploads them to Firebase)
+    const SITE_VERSIONS = window.APP_MODE !== 'licensed';
+    const CLOUD = !CLIENT_ID && L.configured();        // no Drive client yet: plans sync through the owner's Firebase
+    const $ = id => document.getElementById(id);
+
+    let shell = {};
+    try { shell = JSON.parse(localStorage.getItem(SHELL_KEY)) || {}; } catch (e) { shell = {}; }
+    const saveShell = () => { try { localStorage.setItem(SHELL_KEY, JSON.stringify(shell)); } catch (e) { /* ignore */ } };
+    if (!shell.device) { shell.device = Math.random().toString(36).slice(2, 10); saveShell(); }
+    let versions = [], offline = false;
+
+    // ---------- small helpers ----------
+    const readData = () => { try { return localStorage.getItem(DATA_KEY); } catch (e) { return null; } };
+    function hash(s) { let h = 0; s = s || ''; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ':' + h; }
+    const fmt = t => t ? new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    let toastT;
+    function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 3500); }
+    function ask(title, text, buttons) {
+      // buttons: [{label, value, primary}] -> resolves with the value
+      return new Promise(ok => {
+        $('askTitle').textContent = title; $('askText').textContent = text;
+        const box = $('askBtns'); box.replaceChildren();
+        for (const b of buttons) {
+          const e = document.createElement('button');
+          e.type = 'button'; e.className = 'btn' + (b.primary ? ' primary' : ''); e.textContent = b.label;
+          e.addEventListener('click', () => { $('askBack').hidden = true; ok(b.value); });
+          box.append(e);
+        }
+        $('askBack').hidden = false;
+      });
+    }
+    for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => { b.closest('.back').hidden = true; });
+    for (const id of ['verBack', 'stBack', 'accBack']) $(id).addEventListener('click', e => { if (e.target === $(id) && shell.storage) $(id).hidden = true; });
+
+    function backupData(label, data = readData()) {
+      // A copy of the plans before every switch or overwrite, the last few kept
+      try {
+        if (!data) return;
+        const list = JSON.parse(localStorage.getItem(BK_KEY) || '[]');
+        if (list[0] && list[0].data === data) return;
+        list.unshift({ at: Date.now(), label, data });
+        localStorage.setItem(BK_KEY, JSON.stringify(list.slice(0, BACKUPS)));
+      } catch (e) { /* storage full: skip the backup */ }
+    }
+    function writeData(data, label) {
+      // Replace the plans and restart the running version so it shows them
+      backupData(label);
+      try { localStorage.setItem(DATA_KEY, data); } catch (e) { toast('אין מספיק מקום במכשיר'); return; }
+      reloadApp();
+    }
+    function reloadApp() { try { $('app').contentWindow.location.reload(); } catch (e) { const h = $('app').srcdoc; $('app').srcdoc = h + ' '; } }
+
+    // ---------- protected code, kept on the device (IndexedDB) ----------
+    const idb = (() => {
+      let p;
+      const open = () => p ||= new Promise((ok, no) => {
+        const r = indexedDB.open('kitchenApp', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('code');
+        r.onsuccess = () => ok(r.result); r.onerror = () => { p = null; no(r.error); };
+      });
+      const tx = async (mode, fn) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction('code', mode); const r = fn(t.objectStore('code')); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); };
+      return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)),
+        keys: () => tx('readonly', s => s.getAllKeys()), clear: () => tx('readwrite', s => s.clear()) };
+    })();
+    let cachedSet = new Set();
+    async function refreshCached() { try { cachedSet = new Set(await idb.keys()); } catch (e) { cachedSet = new Set(); } }
+    async function codeFor(meta) {
+      const hit = await idb.get(meta.v).catch(() => null);
+      if (hit && (!meta.hash || hit.hash === meta.hash)) return hit.html;
+      if (offline) { if (hit) return hit.html; throw new Error('offline'); }
+      $('loading').hidden = false;
+      try {
+        const html = SITE_VERSIONS ? await fetch(`versions/${meta.v}/index.html`, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+          : await L.downloadVersion(meta);
+        await idb.set(meta.v, { hash: meta.hash, html }).catch(() => {});
+        cachedSet.add(meta.v);
+        // keep only the versions that can still be chosen
+        const keep = new Set(versions.slice(0, KEEP).map(x => x.v)); keep.add(meta.v);
+        for (const k of cachedSet) if (!keep.has(k)) { idb.del(k).catch(() => {}); cachedSet.delete(k); }
+        return html;
+      } finally { $('loading').hidden = true; }
+    }
+
+    // ---------- versions ----------
+    const siteVersions = () => fetch('versions.json', { cache: 'no-store' }).then(r => r.json()).then(j => (j.versions || []).sort((a, b) => b.v - a.v).slice(0, KEEP));
+    async function loadVersions() {
+      await refreshCached();
+      try {
+        if (!navigator.onLine) throw new Error('offline');
+        versions = SITE_VERSIONS ? await siteVersions() : await L.listVersions(KEEP);
+        offline = false;
+        shell.cachedList = versions;
+        saveShell();
+      } catch (e) {
+        offline = true;
+        versions = (shell.cachedList || []).filter(x => cachedSet.has(x.v));   // offline: only what is on the device
+      }
+    }
+    async function run(v) {
+      const meta = versions.find(x => x.v === v);
+      let html;
+      try { html = await codeFor(meta); }
+      catch (e) {
+        toast(e.message === 'offline' ? 'הגרסה הזו לא שמורה במכשיר. צריך אינטרנט כדי להוריד אותה.' : 'לא הצלחתי לטעון את הגרסה. נסו שוב.');
+        return false;
+      }
+      if (!licOk()) return false;   // blocked while downloading
+      if (shell.current != null && shell.current !== v) backupData(`לפני מעבר מגרסה ${shell.current} לגרסה ${v}`);
+      shell.current = v;
+      saveShell();
+      $('app').srcdoc = html;
+      $('pills').hidden = false;
+      updateBadge();
+      return true;
+    }
+    const latest = () => versions[0];
+    function updateBadge() {
+      const l = latest();
+      const hasNew = l && shell.current != null && l.v > shell.current;
+      $('verBtn').classList.toggle('new', !!hasNew);
+      $('verBtn').textContent = hasNew ? `גרסה ${shell.current} · יש עדכון` : `גרסה ${shell.current}`;
+    }
+    function showBanner() {
+      const l = latest();
+      if (!l || shell.current == null || l.v <= shell.current || shell.dismissed === l.v) { $('banner').hidden = true; return; }
+      $('bannerTitle').textContent = `יש גרסה חדשה: ${l.v}`;
+      $('bannerNotes').textContent = l.notes || '';
+      $('banner').hidden = false;
+    }
+    function renderVersions() {
+      const box = $('verList');
+      box.replaceChildren();
+      $('offlineNote').hidden = !offline;
+      $('autoUpd').checked = !!shell.auto;
+      for (const v of versions.slice(0, KEEP)) {
+        const row = document.createElement('div');
+        row.className = 'ver' + (v.v === shell.current ? ' cur' : '');
+        const meta = document.createElement('div'); meta.className = 'meta';
+        const name = document.createElement('div'); name.className = 'name';
+        name.textContent = `גרסה ${v.v}${v === latest() ? ' · החדשה ביותר' : ''}${v.v === shell.current ? ' · בשימוש' : ''}`;
+        const notes = document.createElement('div'); notes.className = 'notes';
+        notes.textContent = [v.date, v.notes].filter(Boolean).join(' · ');
+        meta.append(name, notes); row.append(meta);
+        if (v.v !== shell.current) {
+          const b = document.createElement('button');
+          b.className = 'btn' + (v.v > shell.current ? ' primary' : ''); b.type = 'button';
+          b.textContent = v.v > shell.current ? 'עדכן לגרסה זו' : 'חזור לגרסה זו';
+          b.addEventListener('click', async () => { $('verBack').hidden = true; if (await run(v.v)) { if (v.v < latest().v) { shell.dismissed = latest().v; saveShell(); } showBanner(); } });
+          row.append(b);
+        }
+        box.append(row);
+      }
+    }
+    $('verBtn').addEventListener('click', () => { renderVersions(); $('verBack').hidden = false; });
+    $('autoUpd').addEventListener('change', e => { shell.auto = e.target.checked; saveShell(); });
+    $('bannerUpdate').addEventListener('click', async () => { $('banner').hidden = true; if (!(await run(latest().v))) showBanner(); });
+    $('bannerLater').addEventListener('click', () => { shell.dismissed = latest().v; saveShell(); $('banner').hidden = true; });
+    $('bannerList').addEventListener('click', () => { $('banner').hidden = true; renderVersions(); $('verBack').hidden = false; });
+
+    // ---------- storage: device only / my Google Drive ----------
+    let drive = null, driveState = 'off', driveMsg = '';   // off | connecting | ok | saving | needLogin | error
+    const setDrive = (st, msg = '') => { driveState = st; driveMsg = msg; renderStorage(); };
+
+    function renderStorage() {
+      const d = shell.storage === 'drive';
+      const pill = $('stBtn');
+      pill.className = 'pill' + (d && (driveState === 'ok' || driveState === 'saving') ? ' ok' : d && (driveState === 'needLogin' || driveState === 'error') ? ' warn' : '');
+      pill.textContent = !d ? '📱 שמור במכשיר'
+        : driveState === 'ok' ? (CLOUD ? '☁️ ענן · ' : '☁️ Drive · ') + 'מסונכרן'
+        : driveState === 'saving' ? (CLOUD ? '☁️ ענן · ' : '☁️ Drive · ') + 'שומר...'
+        : driveState === 'connecting' ? (CLOUD ? '☁️ ענן · ' : '☁️ Drive · ') + 'מתחבר...'
+        : (CLOUD ? '☁️ ענן · ' : '☁️ Drive · ') + 'צריך להתחבר';
+      $('chLocal').classList.toggle('sel', shell.storage === 'local');
+      $('chDrive').classList.toggle('sel', d);
+      $('chLocal').querySelector('.mark').textContent = shell.storage === 'local' ? '✓ נבחר' : '';
+      $('chDrive').querySelector('.mark').textContent = d ? '✓ נבחר' : '';
+      $('chDrive').disabled = !CLIENT_ID && !CLOUD;
+      if (CLOUD) { $('chDrive').querySelector('.t span').textContent = '☁️ בחשבון Google שלי'; $('chDriveD').textContent = 'התכנונים נשמרים בענן של החשבון שלך ועוברים לבד בין הטלפון למחשב. רק לך יש גישה.'; }
+      else if (!CLIENT_ID) $('chDriveD').textContent = 'עוד לא הופעל באפליקציה הזו.';
+      $('driveBox').hidden = !d;
+      const st = $('driveStatus');
+      st.className = 'status' + (driveState === 'ok' ? ' ok' : driveState === 'needLogin' || driveState === 'error' ? ' warn' : '');
+      st.textContent = driveState === 'ok' || driveState === 'saving'
+        ? `מחובר${shell.driveEmail ? ' כ-' + shell.driveEmail : ''}. ${shell.syncedAt ? 'סונכרן לאחרונה: ' + fmt(shell.syncedAt) : ''}`
+        : driveState === 'connecting' ? 'מתחבר ל-Google Drive...'
+        : driveState === 'error' ? (driveMsg || 'אין חיבור כרגע. השינויים נשמרים במכשיר ויעלו כשיחזור החיבור.')
+        : CLOUD ? 'לחצו "התחבר ל-Google" ובחרו את החשבון שלכם. התכנונים יישמרו באזור פרטי שרק אתם רואים.' : 'לחצו "התחבר ל-Google" ובחרו את החשבון שלכם. הקובץ "תכנון מטבח - נתונים.json" יישמר בדרייב שלכם.';
+      $('driveConnect').hidden = driveState === 'ok' || driveState === 'saving';
+      $('driveSync').hidden = !(driveState === 'ok' || driveState === 'error');
+      renderBackups();
+    }
+
+    function openStorage(first) {
+      $('stTitle').textContent = first ? 'ברוכים הבאים! איפה לשמור את התכנונים?' : 'שמירה וגיבוי';
+      $('stIntro').textContent = first ? 'בחרו אחת מהשתיים. אפשר לשנות את זה בכל רגע בכפתור השמירה שלמטה.' : 'איפה לשמור את התכנונים? אפשר לשנות בכל רגע.';
+      $('stClose').hidden = !!first;
+      $('fileBox').hidden = !!first;
+      renderStorage();
+      if (CLIENT_ID) loadGis().catch(() => {});   // ready before the user taps, so Google's window is allowed
+      $('stBack').hidden = false;
+    }
+    $('stBtn').addEventListener('click', () => openStorage(false));
+
+    $('chLocal').addEventListener('click', async () => {
+      const first = !shell.storage;
+      if (shell.storage === 'drive') {
+        const ok = await ask('לעבור לשמירה במכשיר בלבד?', CLOUD ? 'התכנונים יישארו במכשיר הזה, ומה שבענן לא יימחק. מעכשיו השינויים לא יעלו לענן.' : 'התכנונים יישארו במכשיר הזה, והקובץ בדרייב שלך לא יימחק. מעכשיו השינויים לא יעלו לדרייב.',
+          [{ label: 'כן, במכשיר בלבד', value: true, primary: true }, { label: 'ביטול', value: false }]);
+        if (!ok) return;
+        drive?.disconnect(); drive = null;
+      }
+      shell.storage = 'local'; saveShell(); setDrive('off');
+      if (first) { $('stBack').hidden = true; toast('התכנונים יישמרו במכשיר הזה'); }
+    });
+    $('chDrive').addEventListener('click', () => {
+      if (!CLIENT_ID && !CLOUD) return;
+      if (shell.storage !== 'drive') { shell.storage = 'drive'; shell.syncedAt = 0; shell.syncedHash = ''; saveShell(); }
+      $('stClose').hidden = false; $('fileBox').hidden = false;
+      connectDrive(true);
+    });
+    $('driveConnect').addEventListener('click', () => connectDrive(true));
+    $('driveSync').addEventListener('click', () => sync(false).then(ok => ok && toast('מסונכרן')));
+
+    async function connectDrive(interactive) {
+      if (!CLIENT_ID && !CLOUD) return;
+      drive ||= CLOUD ? L.createCloud() : createDrive(CLIENT_ID, shell.driveEmail || user?.email, shell.driveToken, t => { shell.driveToken = t; saveShell(); });
+      setDrive('connecting');
+      try {
+        const u = await drive.connect(interactive);
+        shell.driveEmail = u.email || shell.driveEmail; saveShell();
+        await sync(interactive);
+      } catch (e) {
+        setDrive(String(e.message).match(/network|http|Failed to fetch/) ? 'error' : 'needLogin');
+      }
+    }
+
+    // Keep device and Drive the same. The newest copy wins; the other one goes to the automatic backups.
+    let syncing = false;
+    async function sync(firstConnect) {
+      if (shell.storage !== 'drive' || !drive || syncing) return false;
+      syncing = true;
+      try {
+        const remote = await drive.get();
+        const local = readData();
+        const localChanged = hash(local) !== shell.syncedHash;
+        if (!remote || !remote.data) { if (local) await push(); else setDrive('ok'); return true; }
+        if (remote.data === local) { markSynced(remote); return true; }
+        const remoteNew = remote.at !== shell.syncedAt;
+        if (!remoteNew) { if (localChanged) await push(); else setDrive('ok'); return true; }
+        if (!local || !localChanged) { writeData(remote.data, (CLOUD ? 'לפני קבלת עדכון מהענן' : 'לפני קבלת עדכון מהדרייב')); markSynced(remote); toast(CLOUD ? 'התקבלו התכנונים מהענן' : 'התקבלו התכנונים מהדרייב'); return true; }
+        // both changed
+        let useRemote;
+        if (firstConnect) {
+          useRemote = await ask(`יש תכנונים גם ${CLOUD ? 'בענן' : 'בדרייב'} וגם במכשיר`, `${CLOUD ? 'בענן' : 'בדרייב'} יש תכנונים שנשמרו ב-${fmt(remote.at)}. איזה להשאיר? השני יישמר כגיבוי במכשיר.`,
+            [{ label: CLOUD ? 'מה שבענן' : 'מה שבדרייב', value: true, primary: true }, { label: 'מה שבמכשיר הזה', value: false }]);
+        } else useRemote = (remote.at || 0) > (shell.localAt || 0);
+        if (useRemote) { writeData(remote.data, (CLOUD ? 'לפני קבלת עדכון מהענן' : 'לפני קבלת עדכון מהדרייב')); markSynced(remote); toast(CLOUD ? 'התקבלו התכנונים מהענן' : 'התקבלו התכנונים מהדרייב'); }
+        else { backupData(CLOUD ? 'מה שהיה בענן לפני ההעלאה' : 'מה שהיה בדרייב לפני ההעלאה', remote.data); await push(); }
+        return true;
+      } catch (e) {
+        setDrive(e.message === 'auth' ? 'needLogin' : 'error');
+        return false;
+      } finally { syncing = false; }
+    }
+    function markSynced(obj) { shell.syncedAt = obj.at; shell.syncedHash = hash(obj.data); saveShell(); setDrive('ok'); }
+    async function push() {
+      const data = readData();
+      if (!data) return;
+      const obj = { app: 'kitchen-app', v: 1, at: Date.now(), device: shell.device, data };
+      setDrive('saving');
+      await drive.put(obj);
+      markSynced(obj);
+    }
+    let pushT;
+    function pushSoon() {
+      if (shell.storage !== 'drive' || !drive) return;
+      clearTimeout(pushT);
+      pushT = setTimeout(() => { if (driveState === 'ok' || driveState === 'saving' || driveState === 'error') sync(false); }, 2500);
+    }
+    // The running version writes its plans to localStorage; the shell hears it here.
+    window.addEventListener('storage', e => {
+      if (e.key !== DATA_KEY) return;
+      shell.localAt = Date.now(); saveShell();
+      pushSoon();
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(false); });
+    window.addEventListener('online', () => sync(false));
+    setInterval(() => { if (!document.hidden) sync(false); }, POLL_MS);
+
+    // ---------- backup file ----------
+    $('fileSave').addEventListener('click', async () => {
+      const data = readData();
+      if (!data) { toast('אין עדיין תכנונים לגבות'); return; }
+      const name = `kitchen-plans-backup-${new Date().toISOString().slice(0, 10)}.json`;   // Latin name: some browsers drop Hebrew download names
+      const blob = new Blob([JSON.stringify({ app: 'kitchen-app-backup', v: 1, at: Date.now(), data })], { type: 'application/json' });
+      const file = new File([blob], name, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+        try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; }
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    });
+    $('fileOpen').addEventListener('click', () => $('fileInput').click());
+    $('fileInput').addEventListener('change', async e => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      let j; try { j = JSON.parse(await f.text()); } catch (err) { j = null; }
+      if (!j || !(j.app === 'kitchen-app-backup' || j.app === 'kitchen-app') || typeof j.data !== 'string') { toast('הקובץ לא נראה כמו קובץ גיבוי של האפליקציה'); return; }
+      const ok = await ask('לשחזר מהקובץ?', `הגיבוי נשמר ב-${fmt(j.at)}. הוא יחליף את התכנונים שבמכשיר עכשיו (מה שיש עכשיו יישמר כגיבוי אוטומטי).`,
+        [{ label: 'כן, שחזר', value: true, primary: true }, { label: 'ביטול', value: false }]);
+      if (!ok) return;
+      restore(j.data, 'לפני שחזור מקובץ');
+    });
+    function restore(data, label) {
+      writeData(data, label);
+      shell.localAt = Date.now(); saveShell();
+      pushSoon(); renderBackups(); toast('שוחזר');
+    }
+    function renderBackups() {
+      const box = $('bkList'); box.replaceChildren();
+      let list = []; try { list = JSON.parse(localStorage.getItem(BK_KEY) || '[]'); } catch (e) { /* ignore */ }
+      if (!list.length) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'אין עדיין.'; box.append(p); return; }
+      for (const b of list) {
+        const row = document.createElement('div'); row.className = 'bk';
+        const t = document.createElement('span'); t.textContent = `${fmt(b.at)} · ${b.label || (b.from != null ? 'לפני מעבר מגרסה ' + b.from : '')}`;
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'שחזר';
+        btn.addEventListener('click', async () => {
+          const ok = await ask('לשחזר את הגיבוי הזה?', 'הוא יחליף את התכנונים שבמכשיר עכשיו (מה שיש עכשיו יישמר כגיבוי).',
+            [{ label: 'כן, שחזר', value: true, primary: true }, { label: 'ביטול', value: false }]);
+          if (ok) restore(b.data, 'לפני שחזור גיבוי');
+        });
+        row.append(t, btn); box.append(row);
+      }
+    }
+
+    // ---------- sign-in and license ----------
+    let user = null, lic = null, started = false, unwatch = null, watchedCode = null;
+    const contact = () => window.OWNER_CONTACT ? `ליצירת קשר עם בעל האפליקציה: ${window.OWNER_CONTACT}` : '';
+    const dateHe = t => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' });
+    function readLic() { try { return JSON.parse(localStorage.getItem(LIC_KEY)) || null; } catch (e) { return null; } }
+    function saveLic(l) { try { if (l) localStorage.setItem(LIC_KEY, JSON.stringify({ ...l, checkedAt: Date.now() })); else localStorage.removeItem(LIC_KEY); } catch (e) { /* ignore */ } }
+    // Usable now? Online: the live license. Offline: the last confirmed one, if checked recently enough.
+    function licOk() {
+      if (lic) return L.licenseOk(lic);
+      const c = readLic();
+      return !!(c && L.licenseOk(c) && Date.now() - c.checkedAt < OFFLINE_DAYS * 864e5);
+    }
+
+    function el(tag, props = {}, ...kids) {
+      const e = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) { if (k === 'on') e.addEventListener('click', v); else if (k in e) e[k] = v; else e.setAttribute(k, v); }
+      e.append(...kids.filter(k => k != null && k !== ''));
+      return e;
+    }
+    const foot = () => el('div', { className: 'foot' }, '© כל הזכויות שמורות · ', el('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, 'תנאי שימוש'));
+    const who = () => user ? el('div', { className: 'who' }, user.email) : null;
+    const contactBox = () => contact() ? el('p', { className: 'contact' }, contact()) : null;
+    const switchBtn = () => el('button', { className: 'btn', type: 'button', on: () => logout() }, 'החלף חשבון');
+
+    function gate(state, extra = {}) {
+      const card = $('gateCard');
+      card.replaceChildren();
+      $('gate').hidden = false;
+      $('pills').hidden = true;
+      if (state === 'loading') card.append(el('p', { style: 'text-align:center' }, 'רגע...'));
+      else if (state === 'setup') card.append(el('h2', {}, 'האפליקציה עוד לא הוגדרה'), el('p', {}, 'חסרים פרטי ההגדרה של בעל האפליקציה (קובץ firebase-config.js).'));
+      else if (state === 'signin') {
+        const err = el('p', { className: 'err' });
+        card.append(el('div', { className: 'big' }, '🪚'), el('h1', {}, 'תכנון מטבח'),
+          el('p', {}, 'כדי להשתמש באפליקציה צריך להיכנס עם חשבון Google (כמו של Gmail), ואז להזין את קוד הרישיון שקיבלת.'),
+          el('button', { className: 'btn primary', type: 'button', on: async e => {
+            e.target.disabled = true; err.textContent = '';
+            try { await L.signIn(); } catch (x) { err.textContent = /network/.test(x.code || '') ? 'אין חיבור לאינטרנט.' : /cancelled|closed/.test(x.code || '') ? '' : 'הכניסה לא הצליחה. נסו שוב.'; }
+            e.target.disabled = false;
+          } }, 'כניסה עם Google'), err, foot());
+      } else if (state === 'code') {
+        const inp = el('input', { type: 'text', maxLength: 9, placeholder: 'XXXX-XXXX', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, inputMode: 'text' });
+        const terms = el('input', { type: 'checkbox' });
+        const err = el('p', { className: 'err' });
+        const send = el('button', { className: 'btn primary', type: 'button', on: async () => {
+          err.textContent = '';
+          if (!terms.checked) { err.textContent = 'צריך לסמן שקראת ואת/ה מסכים/ה לתנאי השימוש.'; return; }
+          send.disabled = true;
+          try { const l = await L.claim(inp.value, user); await applyLicense(l); }
+          catch (x) {
+            err.textContent = x.message === 'format' ? 'הקוד צריך להיות 8 תווים, למשל K7QM-4TZP.'
+              : x.message === 'notfound' || x.message === 'used' ? 'הקוד לא נמצא, או שהוא כבר בשימוש של חשבון אחר. בדקו שהקלדתם נכון.'
+              : 'אין חיבור, או שמשהו השתבש. נסו שוב.';
+          }
+          send.disabled = false;
+        } }, 'שלח לאישור');
+        inp.addEventListener('input', () => { const n = L.normalizeCode(inp.value); if (n.length === 9) inp.value = n; });
+        card.append(el('h2', {}, `שלום${user.displayName ? ' ' + user.displayName.split(' ')[0] : ''} 👋`), who(),
+          el('p', {}, extra.again ? 'אפשר להזין קוד רישיון אחר שקיבלת:' : 'הזינו את קוד הרישיון שקיבלתם מבעל האפליקציה (8 תווים):'), inp,
+          el('label', { className: 'chk' }, terms, el('span', {}, 'קראתי ואני מסכים/ה ל', el('a', { href: 'terms.html', target: '_blank', rel: 'noopener' }, 'תנאי השימוש'))),
+          send, err, contactBox(), switchBtn(), foot());
+        setTimeout(() => inp.focus(), 50);
+      } else if (state === 'pending') {
+        card.append(el('div', { className: 'big' }, '⏳'), el('h2', {}, 'הבקשה נשלחה'), who(),
+          el('p', {}, `הקוד ${lic.code} נקשר לחשבון שלך. עכשיו מחכים לאישור של בעל האפליקציה. ברגע שהוא יאשר, האפליקציה תיפתח כאן לבד.`),
+          contactBox(), switchBtn(), foot());
+      } else if (state === 'blocked' || state === 'expired') {
+        card.append(el('div', { className: 'big' }, state === 'blocked' ? '⛔' : '📅'),
+          el('h2', {}, state === 'blocked' ? 'הגישה לאפליקציה נחסמה' : 'תוקף הרישיון הסתיים'), who(),
+          el('p', {}, state === 'blocked' ? 'הרישיון של החשבון הזה נחסם. לפרטים פנו לבעל האפליקציה.' : `הרישיון היה בתוקף עד ${dateHe(lic.expires)}. לחידוש פנו לבעל האפליקציה.`),
+          el('p', {}, 'התכנונים שלכם לא נמחקו.'), contactBox(),
+          el('button', { className: 'btn', type: 'button', on: () => gate('code', { again: true }) }, 'יש לי קוד אחר'), switchBtn(), foot());
+      } else if (state === 'private') {
+        card.append(el('div', { className: 'big' }, '🔒'), el('h2', {}, 'אפליקציה פרטית'), who(),
+          el('p', {}, 'כרגע האפליקציה פתוחה רק לבעליה.'), contactBox(), switchBtn(), foot());
+      } else if (state === 'offline') {
+        card.append(el('div', { className: 'big' }, '📶'), el('h2', {}, 'צריך חיבור לאינטרנט'), who(),
+          el('p', {}, extra.stale ? `כדי להמשיך לעבוד צריך להתחבר לאינטרנט פעם ב-${OFFLINE_DAYS} יום, לבדיקת הרישיון.` : 'בפעם הראשונה צריך אינטרנט כדי לבדוק את הרישיון ולהוריד את האפליקציה.'),
+          el('button', { className: 'btn primary', type: 'button', on: () => checkLicense() }, 'נסה שוב'), foot());
+      }
+    }
+    function hideGate() { $('gate').hidden = true; }
+
+    function stopApp(clearCode) {
+      started = false;
+      $('app').removeAttribute('srcdoc'); $('app').src = 'about:blank';
+      $('banner').hidden = true;
+      if (clearCode) { idb.clear().catch(() => {}); cachedSet = new Set(); }
+    }
+    function watch(code) {
+      if (watchedCode === code) return;
+      unwatch && unwatch(); watchedCode = code;
+      unwatch = L.watchLicense(code, l => { if (l && l.uid === user?.uid) applyLicense(l); else if (user) applyLicense(null); });
+    }
+    async function applyLicense(l) {
+      lic = l;
+      if (!l) { saveLic(null); if (started) stopApp(true); gate('code'); return; }
+      saveLic(l);
+      if (!l.owner) watch(l.code);
+      renderAccount();
+      if (L.licenseOk(l)) { hideGate(); if (!started) await startApp(); return; }
+      const bad = l.status === 'blocked' || (l.status === 'active' && !L.licenseOk(l));
+      if (started) stopApp(bad);
+      else if (bad) stopApp(true);
+      gate(l.status === 'pending' ? 'pending' : l.status === 'blocked' ? 'blocked' : l.status === 'active' ? 'expired' : 'code');
+    }
+    async function checkLicense() {
+      if (!user) { gate('signin'); return; }
+      // The owner never needs a code
+      if (L.isOwner(user)) { await applyLicense({ code: 'בעלים', status: 'active', uid: user.uid, email: user.email, expires: null, owner: true }); return; }
+      if (PERSONAL) { lic = null; if (started) stopApp(true); gate('private'); return; }   // owner-only mode
+      let l;
+      try { l = await L.myLicense(user.uid); }
+      catch (e) {   // no internet: use the last confirmed license
+        const c = readLic();
+        if (c && c.uid === user.uid && licOk()) { hideGate(); if (!started) await startApp(); }
+        else gate('offline', { stale: !!(c && L.licenseOk(c)) });
+        return;
+      }
+      await applyLicense(l);
+    }
+    async function logout() {
+      unwatch && unwatch(); unwatch = null; watchedCode = null;
+      stopApp(true); saveLic(null); lic = null;
+      drive?.disconnect(); drive = null;
+      await L.signOut().catch(() => {});
+      $('accBack').hidden = true;
+    }
+    function renderAccount() {
+      $('accBtn').hidden = !user;
+      if (!user) return;
+      const ok = licOk(), l = lic || readLic();
+      $('accStatus').className = 'status' + (ok ? ' ok' : ' warn');
+      $('accStatus').textContent = !l ? 'אין רישיון' : ok ? (l.expires ? `הרישיון בתוקף עד ${dateHe(l.expires)}` : 'הרישיון בתוקף ללא הגבלת זמן') : 'הרישיון לא בתוקף';
+      $('accWho').textContent = `${user.email}${l ? ' · ' + l.code : ''}`;
+      $('accAdmin').hidden = !L.isOwner(user);
+    }
+    $('accBtn').addEventListener('click', () => { renderAccount(); $('accBack').hidden = false; });
+    $('accOut').addEventListener('click', async () => {
+      const ok = await ask('להתנתק?', 'האפליקציה תיסגר במכשיר הזה עד שתיכנסו שוב. התכנונים לא נמחקים.', [{ label: 'כן, התנתק', value: true, primary: true }, { label: 'ביטול', value: false }]);
+      if (ok) logout();
+    });
+    // The license may end while the app is open (expiry date reached)
+    setInterval(() => { if (started && !licOk()) applyLicense(lic || readLic()); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && user && !lic) checkLicense(); });
+    window.addEventListener('online', () => { if (user && !lic) checkLicense(); });
+
+    // ---------- start ----------
+    async function startApp() {
+      if (started) return;
+      started = true;
+      await loadVersions();
+      if (!licOk()) { started = false; return; }
+      if (!versions.length) { started = false; gate('offline', {}); return; }
+      const known = v => versions.some(x => x.v === v);
+      let v = shell.current;
+      if (v == null || !known(v)) v = (v != null && versions.find(x => x.v < v)?.v) || latest().v;   // first run: newest
+      if (shell.auto && latest().v > v) v = latest().v;
+      if (!(await run(v))) { started = false; return; }
+      showBanner();
+      renderStorage();
+      if (!shell.storage) openStorage(true);
+      else if (shell.storage === 'drive') connectDrive(false);
+    }
+    // New versions appear while the app is open
+    setInterval(async () => {
+      if (!started || offline || document.hidden) return;
+      try { versions = SITE_VERSIONS ? await siteVersions() : await L.listVersions(KEEP); shell.cachedList = versions; saveShell(); updateBadge(); showBanner(); } catch (e) { /* ignore */ }
+    }, 10 * 60000);
+
+    (async () => {
+      $('pills').hidden = true;
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+      if (!L.configured()) { gate('setup'); return; }
+      L.init();
+      // Opened before and still licensed: start right away from the device, check online in the background
+      const c = readLic();
+      if (c && licOk()) startApp(); else gate('loading');
+      L.onUser(async u => {
+        const changed = (u && u.uid) !== (user && user.uid);
+        user = u;
+        renderAccount();
+        if (!u) { if (started) stopApp(true); gate('signin'); return; }
+        if (c && c.uid !== u.uid && changed) { stopApp(true); saveLic(null); }
+        await checkLicense();
+      });
+    })();
+  </script>
+</body>
+</html>

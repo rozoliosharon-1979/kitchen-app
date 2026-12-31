@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#1a5276" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <title>ניהול משתמשים</title>
+  <style>
+    :root { --accent: #1a5276; --muted: #5b6470; --border: #d8dde3; --ok: #2e7d32; --warn: #b26a00; --bad: #b00020; }
+    body { margin: 0; background: #f4f7fa; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; color: #1d2329; }
+    header { background: var(--accent); color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 5; }
+    header h1 { font-size: 18px; margin: 0; }
+    header .who { font-size: 12px; opacity: .85; direction: ltr; }
+    main { max-width: 760px; margin: 0 auto; padding: 12px 16px 60px; }
+    nav { display: flex; gap: 6px; margin: 4px 0 12px; overflow-x: auto; }
+    nav button { flex: 1; white-space: nowrap; }
+    .btn { border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 9px 12px; font-size: 14px; cursor: pointer; font-family: inherit; color: #1d2329; text-decoration: none; display: inline-block; }
+    .btn.primary, nav .btn.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+    .btn.ok { border-color: var(--ok); color: var(--ok); font-weight: 700; }
+    .btn.bad { border-color: var(--bad); color: var(--bad); }
+    .btn.small { padding: 6px 10px; font-size: 13px; }
+    .btn:disabled { opacity: .5; }
+    h2 { font-size: 16px; margin: 18px 0 8px; display: flex; gap: 8px; align-items: center; }
+    .count { background: #e4e9ee; border-radius: 999px; font-size: 12px; padding: 2px 8px; color: var(--muted); }
+    .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+    .card.pending { border-color: var(--warn); background: #fffaf2; }
+    .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+    .code { font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: 1px; direction: ltr; }
+    .mail { direction: ltr; font-size: 14px; word-break: break-all; }
+    .meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .tag { font-size: 12px; border-radius: 999px; padding: 2px 8px; font-weight: 700; }
+    .tag.active { background: #e8f5e9; color: var(--ok); } .tag.pending { background: #fff4e5; color: var(--warn); }
+    .tag.blocked, .tag.expired { background: #fdecee; color: var(--bad); } .tag.new { background: #eef4fb; color: var(--accent); }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+    input[type=text], input[type=number], input[type=date], textarea { font-family: inherit; font-size: 15px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; box-sizing: border-box; }
+    .note { width: 100%; margin-top: 6px; font-size: 13px; }
+    .empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
+    .center { max-width: 420px; margin: 60px auto; text-align: center; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+    .bar { height: 8px; background: #e4e9ee; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+    .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+    #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 20px; background: #1d2329; color: #fff; border-radius: 10px; padding: 9px 14px; font-size: 14px; z-index: 20; }
+    .search { width: 100%; margin-bottom: 4px; }
+    [hidden] { display: none !important; }
+  </style>
+  <script src="firebase-config.js"></script>
+</head>
+<body>
+  <header><div><h1>ניהול משתמשים · תכנון מטבח</h1><div class="who" id="who"></div></div>
+    <div><a class="btn small" href="./">לאפליקציה</a> <button class="btn small" id="out" hidden>התנתק</button></div></header>
+  <div id="screen"></div>
+  <main id="main" hidden>
+    <nav>
+      <button class="btn on" data-tab="users">משתמשים</button>
+      <button class="btn" data-tab="codes">קודים חדשים</button>
+      <button class="btn" data-tab="versions">גרסאות</button>
+    </nav>
+
+    <section id="tab-users">
+      <input type="text" class="search" id="search" placeholder="חיפוש לפי מייל, שם, הערה או קוד" />
+      <div class="row" style="margin:4px 0 0"><button class="btn small" id="mails">📋 העתק את המיילים של כל המשתמשים הפעילים</button>
+        <a class="btn small" id="mailTo" href="#">✉️ שלח להם הודעה על עדכון</a></div>
+      <h2>ממתינים לאישור <span class="count" id="nPending"></span></h2><div id="lPending"></div>
+      <h2>פעילים <span class="count" id="nActive"></span></h2><div id="lActive"></div>
+      <h2>חסומים או שפג תוקפם <span class="count" id="nOff"></span></h2><div id="lOff"></div>
+      <h2>קודים שעוד לא נוצלו <span class="count" id="nNew"></span></h2><div id="lNew"></div>
+    </section>
+
+    <section id="tab-codes" hidden>
+      <div class="card">
+        <b>יצירת קוד רישיון חדש</b>
+        <p class="meta">כל קוד מתאים לאדם אחד. שולחים לו את הקוד, הוא נכנס לאפליקציה עם Google ומקליד אותו, ואז הבקשה מופיעה אצלך ב"ממתינים לאישור".</p>
+        <div class="row">
+          <input type="text" id="cNote" placeholder="למי? (שם, טלפון)" style="flex:1;min-width:160px" />
+          <input type="number" id="cNum" value="1" min="1" max="50" style="width:70px" title="כמה קודים" />
+          <button class="btn primary" id="cMake">צור קוד</button>
+        </div>
+      </div>
+      <div id="cOut"></div>
+    </section>
+
+    <section id="tab-versions" hidden>
+      <div class="card">
+        <b>העלאת גרסה חדשה</b>
+        <p class="meta">בוחרים את קובץ הגרסה המוגן (שמו נראה כמו kitchen-app-v84.html). אחרי ההעלאה כל המשתמשים המאושרים יראו "יש עדכון".</p>
+        <div class="row"><input type="file" id="vFile" accept=".html,text/html" /></div>
+        <div class="meta" id="vInfo"></div>
+        <div class="row"><input type="text" id="vNotes" placeholder="מה חדש בגרסה" style="flex:1" /><button class="btn primary" id="vUp" disabled>העלה</button></div>
+        <div class="bar" id="vBar" hidden><div></div></div>
+      </div>
+      <h2>גרסאות שפורסמו</h2><div id="vList"></div>
+    </section>
+  </main>
+  <div id="toast" hidden></div>
+
+  <script type="module">
+    // Owner's page: approve, block and extend licenses, create codes, publish versions.
+    // Only the owner's Google account can read or change anything (enforced by firestore.rules, not only here).
+    import * as L from './license.js';
+    const $ = id => document.getElementById(id);
+    const DAY = 864e5;
+    let all = [], user = null;
+    let toastT;
+    const toast = m => { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 3000); };
+    const d = t => t ? new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' }) : '';
+    const appUrl = () => new URL('./', location.href).href;
+    function el(tag, props = {}, ...kids) {
+      const e = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) { if (k === 'on') e.addEventListener('click', v); else if (k in e) e[k] = v; else e.setAttribute(k, v); }
+      e.append(...kids.filter(k => k != null && k !== ''));
+      return e;
+    }
+    function screen(...kids) { $('screen').replaceChildren(el('div', { className: 'center' }, ...kids)); $('main').hidden = true; }
+
+    if (!L.configured()) screen(el('p', {}, 'חסרים פרטי Firebase בקובץ firebase-config.js.'));
+    else {
+      L.init();
+      screen(el('p', {}, 'רגע...'));
+      L.onUser(async u => {
+        user = u;
+        $('who').textContent = u ? u.email : '';
+        $('out').hidden = !u;
+        if (!u) {
+          screen(el('h2', { style: 'justify-content:center' }, 'כניסה לדף הניהול'), el('p', {}, 'רק בעל האפליקציה יכול להיכנס.'),
+            el('button', { className: 'btn primary', on: () => L.signIn().catch(() => toast('הכניסה לא הצליחה')) }, 'כניסה עם Google'));
+          return;
+        }
+        if (!L.isOwner(u)) { screen(el('p', {}, 'לחשבון הזה אין הרשאה לדף הניהול.'), el('button', { className: 'btn', on: () => L.signOut() }, 'החלף חשבון')); return; }
+        $('screen').replaceChildren(); $('main').hidden = false;
+        await refresh(); await loadVersions();
+      });
+    }
+    $('out').addEventListener('click', () => L.signOut());
+    // Versions are published by Claude to the site, except in 'licensed' mode
+    if (window.APP_MODE !== 'licensed') document.querySelector('nav [data-tab=versions]').hidden = true;
+    for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => {
+      for (const x of document.querySelectorAll('nav button')) x.classList.toggle('on', x === b);
+      for (const t of ['users', 'codes', 'versions']) $('tab-' + t).hidden = t !== b.dataset.tab;
+    });
+
+    // ---------- licenses ----------
+    async function refresh() {
+      try { all = await L.allLicenses(); } catch (e) { toast('אין הרשאה או אין חיבור (בדקו את הכללים ב-Firebase)'); return; }
+      render();
+    }
+    const state = l => l.status === 'active' && l.expires && l.expires < Date.now() ? 'expired' : l.status;
+    const label = { active: 'פעיל', pending: 'ממתין', blocked: 'חסום', expired: 'פג תוקף', new: 'לא נוצל' };
+    async function act(fn, msg) { try { await fn(); toast(msg); await refresh(); } catch (e) { toast('הפעולה לא הצליחה: ' + (e.code || e.message)); } }
+    const plusYear = from => { const t = new Date(Math.max(from || 0, Date.now())); t.setFullYear(t.getFullYear() + 1); return t.getTime(); };
+    const plusMonth = from => { const t = new Date(Math.max(from || 0, Date.now())); t.setMonth(t.getMonth() + 1); return t.getTime(); };
+    function dateBtn(text, onPick) {
+      const inp = el('input', { type: 'date', hidden: true });
+      inp.addEventListener('change', () => { if (inp.value) onPick(new Date(inp.value + 'T23:59:59').getTime()); });
+      const b = el('button', { className: 'btn small', on: () => { inp.hidden = false; inp.showPicker?.(); } }, text);
+      return el('span', {}, b, inp);
+    }
+    function card(l) {
+      const st = state(l);
+      const c = el('div', { className: 'card' + (st === 'pending' ? ' pending' : '') });
+      c.append(el('div', { className: 'top' },
+        el('div', {}, l.email ? el('div', { className: 'mail' }, l.email) : null, l.name ? el('div', { className: 'meta' }, l.name) : null),
+        el('div', {}, el('span', { className: 'tag ' + st }, label[st]), ' ', el('span', { className: 'code' }, l.code))));
+      const meta = [];
+      if (l.claimedAt) meta.push('ביקש: ' + d(l.claimedAt));
+      if (st === 'active') meta.push(l.expires ? 'בתוקף עד ' + d(l.expires) : 'ללא הגבלת זמן');
+      if (st === 'expired') meta.push('פג ב-' + d(l.expires));
+      if (st === 'new' && l.createdAt) meta.push('נוצר: ' + d(l.createdAt));
+      if (meta.length) c.append(el('div', { className: 'meta' }, meta.join(' · ')));
+      const note = el('input', { type: 'text', className: 'note', value: l.note || '', placeholder: 'הערה (שם, טלפון, תשלום...)' });
+      note.addEventListener('change', () => act(() => L.setLicense(l.code, { note: note.value }), 'ההערה נשמרה'));
+      c.append(note);
+      const row = el('div', { className: 'row' });
+      const approve = (exp, m) => act(() => L.setLicense(l.code, { status: 'active', expires: exp }), m);
+      if (st === 'pending') row.append(
+        el('button', { className: 'btn ok', on: () => approve(plusYear(), 'אושר לשנה') }, '✓ אשר לשנה'),
+        el('button', { className: 'btn small', on: () => approve(plusMonth(), 'אושר לחודש') }, 'לחודש'),
+        el('button', { className: 'btn small', on: () => approve(null, 'אושר ללא הגבלה') }, 'ללא הגבלה'),
+        dateBtn('עד תאריך...', t => approve(t, 'אושר עד ' + d(t))),
+        el('button', { className: 'btn small bad', on: () => act(() => L.setLicense(l.code, { status: 'blocked' }), 'נדחה') }, 'דחה'));
+      if (st === 'active') row.append(
+        el('button', { className: 'btn small', on: () => approve(plusYear(l.expires), 'הוארך בשנה') }, '+ שנה'),
+        dateBtn('שנה תאריך...', t => approve(t, 'בתוקף עד ' + d(t))),
+        el('button', { className: 'btn small', on: () => approve(null, 'ללא הגבלה') }, 'ללא הגבלה'),
+        el('button', { className: 'btn small bad', on: () => confirm(`לחסום את ${l.email}? האפליקציה תיסגר אצלו מיד.`) && act(() => L.setLicense(l.code, { status: 'blocked' }), 'נחסם') }, '⛔ חסום'));
+      if (st === 'blocked' || st === 'expired') row.append(
+        el('button', { className: 'btn ok', on: () => approve(plusYear(), 'הופעל לשנה') }, 'הפעל לשנה'),
+        dateBtn('עד תאריך...', t => approve(t, 'הופעל עד ' + d(t))),
+        el('button', { className: 'btn small', on: () => confirm('לשחרר את הקוד? החשבון יתנתק ממנו, ואפשר יהיה לתת את הקוד למישהו אחר.') && act(() => L.resetLicense(l.code, l.uid), 'הקוד שוחרר') }, 'שחרר קוד'));
+      if (st === 'new') row.append(
+        el('button', { className: 'btn small', on: () => copy(l.code) }, 'העתק קוד'),
+        el('a', { className: 'btn small', href: wa(l.code), target: '_blank', rel: 'noopener' }, 'שלח בוואטסאפ'));
+      if (st !== 'active') row.append(el('button', { className: 'btn small bad', on: () => confirm('למחוק את הקוד לגמרי?') && act(() => L.deleteLicense(l.code, l.uid), 'נמחק') }, 'מחק'));
+      c.append(row);
+      return c;
+    }
+    function render() {
+      const q = $('search').value.trim().toLowerCase();
+      const list = all.filter(l => !q || [l.email, l.name, l.note, l.code].some(x => (x || '').toLowerCase().includes(q)));
+      const groups = { lPending: ['pending'], lActive: ['active'], lOff: ['blocked', 'expired'], lNew: ['new'] };
+      const counts = { lPending: 'nPending', lActive: 'nActive', lOff: 'nOff', lNew: 'nNew' };
+      for (const [box, sts] of Object.entries(groups)) {
+        const items = list.filter(l => sts.includes(state(l))).sort((a, b) => (b.claimedAt || b.createdAt || 0) - (a.claimedAt || a.createdAt || 0));
+        $(box).replaceChildren(...(items.length ? items.map(card) : [el('div', { className: 'empty' }, 'אין')]));
+        $(counts[box]).textContent = items.length;
+      }
+    }
+    $('search').addEventListener('input', render);
+    // Emails of active users, to tell them about a new version (BCC, so they don't see each other)
+    const activeMails = () => [...new Set(all.filter(l => state(l) === 'active' && l.email).map(l => l.email))];
+    $('mails').addEventListener('click', () => { const m = activeMails(); if (!m.length) return toast('אין עדיין משתמשים פעילים'); copy(m.join(', ')); });
+    $('mailTo').addEventListener('click', e => {
+      e.preventDefault();
+      const m = activeMails(); if (!m.length) return toast('אין עדיין משתמשים פעילים');
+      location.href = 'mailto:?bcc=' + encodeURIComponent(m.join(',')) + '&subject=' + encodeURIComponent('גרסה חדשה באפליקציית תכנון מטבח')
+        + '&body=' + encodeURIComponent('שלום,\nיצאה גרסה חדשה. בפתיחת האפליקציה תופיע הודעה "יש גרסה חדשה", ואפשר לבחור לעדכן או להישאר בגרסה הנוכחית. התכנונים שלך לא נפגעים.\n' + appUrl());
+    });
+    setInterval(() => { if (!document.hidden && user && L.isOwner(user)) refresh(); }, 30000);
+
+    // ---------- new codes ----------
+    const wa = code => 'https://wa.me/?text=' + encodeURIComponent(`שלום! זה קוד הרישיון שלך לאפליקציית תכנון מטבח: ${code}\nפותחים את הקישור, נכנסים עם Google ומקלידים את הקוד:\n${appUrl()}`);
+    async function copy(t) { try { await navigator.clipboard.writeText(t); toast('הועתק'); } catch (e) { toast(t); } }
+    $('cMake').addEventListener('click', async () => {
+      const n = Math.min(50, Math.max(1, +$('cNum').value || 1));
+      $('cMake').disabled = true;
+      try {
+        const codes = await L.createCodes(n, $('cNote').value.trim());
+        $('cOut').prepend(...codes.map(code => el('div', { className: 'card' },
+          el('div', { className: 'top' }, el('span', { className: 'code', style: 'font-size:20px' }, code), el('span', { className: 'meta' }, $('cNote').value)),
+          el('div', { className: 'row' }, el('button', { className: 'btn small', on: () => copy(code) }, 'העתק קוד'),
+            el('a', { className: 'btn small primary', href: wa(code), target: '_blank', rel: 'noopener' }, 'שלח בוואטסאפ')))));
+        $('cNote').value = ''; $('cNum').value = 1;
+        refresh();
+      } catch (e) { toast('לא נוצר: ' + (e.code || e.message)); }
+      $('cMake').disabled = false;
+    });
+
+    // ---------- versions ----------
+    let file = null;
+    async function loadVersions() {
+      let vs = [];
+      try { vs = await L.listVersions(50); } catch (e) { /* ignore */ }
+      $('vList').replaceChildren(...(vs.length ? vs.map(v => el('div', { className: 'card' },
+        el('div', { className: 'top' }, el('b', {}, 'גרסה ' + v.v), el('span', { className: 'meta' }, v.date)),
+        v.notes ? el('div', { className: 'meta' }, v.notes) : null,
+        el('div', { className: 'row' }, el('button', { className: 'btn small bad', on: () => confirm(`למחוק את גרסה ${v.v}? משתמשים שכבר הורידו אותה ימשיכו לראות אותה עד שיעברו גרסה.`) && L.deleteVersion(v.v, v.chunks).then(loadVersions) }, 'מחק'))))
+        : [el('div', { className: 'empty' }, 'עוד אין גרסאות.')]));
+    }
+    $('vFile').addEventListener('change', async () => {
+      const f = $('vFile').files[0]; file = null; $('vUp').disabled = true; $('vInfo').textContent = '';
+      if (!f) return;
+      const html = await f.text();
+      const v = +(html.match(/<meta name="app-version" content="(\d+)"/) || [])[1];
+      if (!v) { $('vInfo').textContent = 'זה לא קובץ גרסה מוגן של האפליקציה.'; return; }
+      const notes = (html.match(/<meta name="app-notes" content="([^"]*)"/) || [])[1] || '';
+      file = { v, html };
+      $('vInfo').textContent = `גרסה ${v} · ${(html.length / 1024).toFixed(0)} KB`;
+      $('vNotes').value = notes.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+      $('vUp').disabled = false;
+    });
+    $('vUp').addEventListener('click', async () => {
+      if (!file) return;
+      $('vUp').disabled = true; $('vBar').hidden = false;
+      try {
+        await L.uploadVersion(file.v, file.html, $('vNotes').value.trim(), (i, n) => { $('vBar').firstElementChild.style.width = (100 * i / n) + '%'; });
+        toast(`גרסה ${file.v} פורסמה`);
+        $('vFile').value = ''; $('vInfo').textContent = ''; $('vNotes').value = ''; file = null;
+        await loadVersions();
+      } catch (e) { toast('ההעלאה לא הצליחה: ' + (e.code || e.message)); $('vUp').disabled = false; }
+      setTimeout(() => { $('vBar').hidden = true; $('vBar').firstElementChild.style.width = 0; }, 800);
+    });
+  </script>
+</body>
+</html>

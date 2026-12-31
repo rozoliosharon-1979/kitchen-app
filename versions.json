@@ -1,0 +1,19 @@
+{
+ "versions": [
+  {
+   "v": 363,
+   "date": "2026-12-30",
+   "notes": "מידות לא נופלות אחת על השנייה בשרטוט המבנה"
+  },
+  {
+   "v": 362,
+   "date": "2026-12-30",
+   "notes": "עריכת שרטוטים לפני הפקה: גרירה, מחיקה והוספה של מידות וטקסטים"
+  },
+  {
+   "v": 361,
+   "date": "2026-12-30",
+   "notes": "v361: side-section depth rows of a part on top of the others go above it; room for all rows"
+  }
+ ]
+}

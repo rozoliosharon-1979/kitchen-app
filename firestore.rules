@@ -1,0 +1,58 @@
+rules_version = '2';
+// Who may read what. Paste this into Firebase console -> Firestore Database -> Rules -> Publish.
+// Replace rozoliosharon@gmail.com with the owner's Google address (the only one who can open the admin page).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner() {
+      return signedIn() && request.auth.token.email == 'rozoliosharon@gmail.com' && request.auth.token.email_verified == true;
+    }
+    // An approved, unexpired license that belongs to this signed-in user
+    function licensed() {
+      let u = get(/databases/$(db)/documents/users/$(request.auth.uid)).data;
+      let l = get(/databases/$(db)/documents/licenses/$(u.code)).data;
+      return l.uid == request.auth.uid && l.status == 'active' && (l.expires == null || l.expires > request.time);
+    }
+
+    // License codes. The owner creates them; a user can look up an unused code only by typing it exactly,
+    // and can claim it once (it becomes 'pending' until the owner approves).
+    match /licenses/{code} {
+      allow read, write: if isOwner();
+      allow get: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.status == 'new');
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.status == 'new'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'uid', 'email', 'name', 'claimedAt', 'termsAt']);
+    }
+
+    // Which code belongs to which user
+    match /users/{uid} {
+      allow read, write: if isOwner();
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['code', 'at'])
+        && getAfter(/databases/$(db)/documents/licenses/$(request.resource.data.code)).data.uid == uid;
+    }
+
+    // Each user's own plans (sync between their devices). For now only the owner.
+    match /userdata/{uid}/{rest=**} {
+      allow read, write: if signedIn() && request.auth.uid == uid && (isOwner() || licensed());
+    }
+    match /userdata/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid && (isOwner() || licensed());
+    }
+
+    // The app itself (protected code), only for licensed users
+    match /versions/{v} {
+      allow read: if isOwner() || (signedIn() && licensed());
+      allow write: if isOwner();
+      match /chunks/{i} {
+        allow read: if isOwner() || (signedIn() && licensed());
+        allow write: if isOwner();
+      }
+    }
+  }
+}
