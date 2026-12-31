@@ -1,6 +1,12 @@
 {
  "versions": [
   {
+   "v": 366,
+   "date": "2026-12-31",
+   "notes": "v366: own side height per inner drawer + outer drawer picker; drawer list refreshes",
+   "hash": "8d3425c66df5f7d5"
+  },
+  {
    "v": 365,
    "date": "2026-12-31",
    "notes": "365: מספרים במקום כיתובי נקודות, הפקה של חלק לבד, שרטוט לא נחתך במחשב, חתך אופקי וידית במה בשרטוט יחידה",
