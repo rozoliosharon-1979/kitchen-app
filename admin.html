@@ -47,7 +47,7 @@
   <script src="firebase-config.js"></script>
 </head>
 <body>
-  <header><div><h1>ניהול משתמשים · תכנון מטבח</h1><div class="who" id="who"></div></div>
+  <header><div><h1>ניהול משתמשים · תכנון נגרות שרון רוזוליו</h1><div class="who" id="who"></div></div>
     <div><a class="btn small" href="./">לאפליקציה</a> <button class="btn small" id="out" hidden>התנתק</button></div></header>
   <div id="screen"></div>
   <main id="main" hidden>
@@ -212,13 +212,13 @@
     $('mailTo').addEventListener('click', e => {
       e.preventDefault();
       const m = activeMails(); if (!m.length) return toast('אין עדיין משתמשים פעילים');
-      location.href = 'mailto:?bcc=' + encodeURIComponent(m.join(',')) + '&subject=' + encodeURIComponent('גרסה חדשה באפליקציית תכנון מטבח')
+      location.href = 'mailto:?bcc=' + encodeURIComponent(m.join(',')) + '&subject=' + encodeURIComponent('גרסה חדשה באפליקציית תכנון נגרות שרון רוזוליו')
         + '&body=' + encodeURIComponent('שלום,\nיצאה גרסה חדשה. בפתיחת האפליקציה תופיע הודעה "יש גרסה חדשה", ואפשר לבחור לעדכן או להישאר בגרסה הנוכחית. התכנונים שלך לא נפגעים.\n' + appUrl());
     });
     setInterval(() => { if (!document.hidden && user && L.isOwner(user)) refresh(); }, 30000);
 
     // ---------- new codes ----------
-    const wa = code => 'https://wa.me/?text=' + encodeURIComponent(`שלום! זה קוד הרישיון שלך לאפליקציית תכנון מטבח: ${code}\nפותחים את הקישור, נכנסים עם Google ומקלידים את הקוד:\n${appUrl()}`);
+    const wa = code => 'https://wa.me/?text=' + encodeURIComponent(`שלום! זה קוד הרישיון שלך לאפליקציית תכנון נגרות שרון רוזוליו: ${code}\nפותחים את הקישור, נכנסים עם Google ומקלידים את הקוד:\n${appUrl()}`);
     async function copy(t) { try { await navigator.clipboard.writeText(t); toast('הועתק'); } catch (e) { toast(t); } }
     $('cMake').addEventListener('click', async () => {
       const n = Math.min(50, Math.max(1, +$('cNum').value || 1));

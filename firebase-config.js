@@ -11,3 +11,6 @@ window.OWNER_CONTACT = '';
 // 'personal': only the owner. 'site': anyone with an approved code (owner approves in admin.html), versions from this site.
 // 'licensed': like 'site', but versions are uploaded by the owner to Firebase and sent only to approved users.
 window.APP_MODE = 'site';
+
+// The app's name, shown on the sign-in screen (titles and icons are in index.html, manifest.webmanifest, admin.html, terms.html)
+window.APP_NAME = 'תכנון נגרות שרון רוזוליו';

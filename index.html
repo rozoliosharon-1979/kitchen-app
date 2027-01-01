@@ -5,9 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#1a5276" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="icon" href="icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>תכנון מטבח</title>
+  <title>תכנון נגרות שרון רוזוליו</title>
+  <meta name="application-name" content="תכנון נגרות שרון רוזוליו">
+  <meta name="apple-mobile-web-app-title" content="תכנון נגרות">
+  <meta name="description" content="תכנון ארונות, שרטוטים ורשימות חיתוך">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://rozoliosharon-1979.github.io/kitchen-app/">
+  <meta property="og:title" content="תכנון נגרות שרון רוזוליו">
+  <meta property="og:description" content="תכנון ארונות, שרטוטים ורשימות חיתוך">
+  <meta property="og:image" content="https://rozoliosharon-1979.github.io/kitchen-app/icons/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <style>
     :root { --accent: #1a5276; --muted: #5b6470; --border: #d8dde3; --ok: #2e7d32; --warn: #b26a00; }
     html, body { margin: 0; height: 100%; background: #fff; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
@@ -81,7 +92,7 @@
   <script src="firebase-config.js"></script>
 </head>
 <body>
-  <iframe id="app" title="תכנון מטבח" allow="clipboard-write"></iframe>
+  <iframe id="app" title="תכנון נגרות שרון רוזוליו" allow="clipboard-write"></iframe>
   <div id="pills">
     <button class="pill" id="verBtn" type="button"></button>
     <button class="pill" id="stBtn" type="button"></button>
@@ -559,7 +570,7 @@
       else if (state === 'setup') card.append(el('h2', {}, 'האפליקציה עוד לא הוגדרה'), el('p', {}, 'חסרים פרטי ההגדרה של בעל האפליקציה (קובץ firebase-config.js).'));
       else if (state === 'signin') {
         const err = el('p', { className: 'err' });
-        card.append(el('div', { className: 'big' }, '🪚'), el('h1', {}, 'תכנון מטבח'),
+        card.append(el('div', { className: 'big' }, '🪚'), el('h1', {}, window.APP_NAME || 'תכנון נגרות'),
           el('p', {}, 'כדי להשתמש באפליקציה צריך להיכנס עם חשבון Google (כמו של Gmail), ואז להזין את קוד הרישיון שקיבלת.'),
           el('button', { className: 'btn primary', type: 'button', on: async e => {
             e.target.disabled = true; err.textContent = '';

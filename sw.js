@@ -1,7 +1,7 @@
 // Offline support. The shell files (index.html, license.js, drive.js, settings) are fetched fresh when online,
 // so updates are seen, with the saved copy used offline. Vendor files never change, so they are served from the cache.
 // The app's own code is not here: it comes from Firebase only to licensed users and is kept by the shell (IndexedDB).
-const CACHE = 'kitchen-app-v3';
+const CACHE = 'kitchen-app-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'drive.js', 'google-config.js', 'firebase-config.js', 'license.js', 'terms.html',
   'icons/icon-192.png', 'icons/icon-512.png', 'vendor/firebase.js',
   'vendor/three/build/three.module.js', 'vendor/three/examples/jsm/controls/OrbitControls.js'];
